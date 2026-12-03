@@ -18,7 +18,7 @@ Kids can step through one stage at a time (the default), play the whole lesson, 
 - **Lessons as data:** each lesson is a JSON file of SVG paths and step timings. Adding a lesson needs no code changes.
 - **Playback:** the `<audio>` element's clock drives the animation (a timer is used for lessons without audio). The canvas is a pure function of the current time, so seeking, replay and step mode need no animation state.
 - **Offline / PWA:** a Workbox service worker (via `vite-plugin-pwa`) precaches the app, lesson data and audio. Routing uses `HashRouter`, which works offline on static hosting.
-- **Narration:** generated locally with Piper text-to-speech and ffmpeg (m4a, which iPhone requires).
+- **Narration:** generated locally with Piper text-to-speech and ffmpeg (m4a, which iPhone requires). Voice: `en_GB-alba-medium` (Alba), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Draw-along:** a blank pad built on Pointer Events, so touch, stylus and mouse share one implementation.
 - **Thumbnails:** the home screen shows a small SVG of each finished drawing, pre-rendered by a script (see "Regenerating thumbnails").
 - **Progress:** completed lessons are kept in `localStorage` on the device.
@@ -218,3 +218,9 @@ A build script will turn `content/lessons.yaml` into lesson files and generate t
 ## Known issues
 
 `npm audit` reports vulnerabilities in `workbox-build` (through `deepmerge`). They affect only the build tooling, not the shipped app. The suggested fix downgrades `vite-plugin-pwa`.
+
+## License
+
+[MIT](LICENSE)
+
+The narration audio was generated with the Piper voice `en_GB-alba-medium` (Alba), which is licensed separately under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
