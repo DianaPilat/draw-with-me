@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/DianaPilat/draw-with-me/actions/workflows/ci.yml/badge.svg)](https://github.com/DianaPilat/draw-with-me/actions/workflows/ci.yml)
 
-An offline-first progressive web app (PWA) with 57 narrated drawing lessons for kids aged 5-8. Each lesson shows how to draw an animal, vehicle or other object, starting from a geometric shape, number or letter. Lessons are animated SVG drawings, not video, and are described in JSON. Each step has start and end times, and the picture is calculated from the audio's current time, so voice and drawing always stay in sync.
+An offline-first progressive web app (PWA) with 57 narrated drawing lessons for kids aged 3-8. Each lesson shows how to draw an animal, vehicle or other object, starting from a geometric shape, number or letter. Lessons are animated SVG drawings, not video, and are described in JSON. Each step has start and end times, and the picture is calculated from the audio's current time, so voice and drawing always stay in sync.
 
 Kids can step through one stage at a time (the default), play the whole lesson, replay, or draw along on a blank pad. The app works offline once loaded and can be installed to the Home Screen. It has no backend and collects no user data.
 
-**Live demo:** https://draw-with-me.dianapilat89.workers.dev/
+**Live demo:** https://draw-with-me.dianastad.workers.dev/
 
 |             Home              |           Lesson mid-draw            |            Lesson finished            |
 | :---------------------------: | :----------------------------------: | :-----------------------------------: |
@@ -20,6 +20,7 @@ Kids can step through one stage at a time (the default), play the whole lesson, 
 - **Offline / PWA:** a Workbox service worker (via `vite-plugin-pwa`) precaches the app, lesson data and audio. Routing uses `HashRouter`, which works offline on static hosting.
 - **Narration:** generated locally with Piper text-to-speech and ffmpeg (m4a, which iPhone requires).
 - **Draw-along:** a blank pad built on Pointer Events, so touch, stylus and mouse share one implementation.
+- **Thumbnails:** the home screen shows a small SVG of each finished drawing, pre-rendered by a script (see "Regenerating thumbnails").
 - **Progress:** completed lessons are kept in `localStorage` on the device.
 - **Hosting:** Cloudflare, deployed from the `main` branch on GitHub.
 - **Quality checks:** ESLint (typescript-eslint, React hooks rules) and Prettier, Vitest unit tests, and a Playwright smoke test of the main player flow (see below). GitHub Actions runs lint, format check, unit tests, build and the smoke test on every push and pull request. Manually tested on desktop, Kindle and iPhone.
@@ -46,7 +47,7 @@ Kids can step through one stage at a time (the default), play the whole lesson, 
 
 ### Trade-offs and what I would change at scale
 
-- The service worker precaches every lesson and audio file (about 9 MB). That is fine for 57 lessons, but a larger library should cache lessons on demand or per category.
+- The service worker precaches every lesson and audio file (about 11 MB, almost all of it audio). That is fine for 57 lessons, but a larger library should cache lessons on demand or per category.
 - Progress lives only on one device. Syncing across devices would need accounts and a backend, which this app deliberately avoids.
 - Lesson paths are written by hand or by script. A larger library needs an authoring tool or import pipeline (see "Planned tooling").
 - The hook `useLessonPlayer` (step boundaries, `pauseAt`, replay, audio clock) has no unit tests yet. Its step-finding logic would need to be extracted into pure functions, or tested with a fake audio element and timers.
@@ -59,7 +60,7 @@ Kids can step through one stage at a time (the default), play the whole lesson, 
 | 1. Installable offline shell (React, Vite, Workbox)                    | Done                            |
 | 2. Lesson engine: stroke animation, player controls, one sample lesson | Done                            |
 | 3. Five sample lessons with Piper voice-over                           | Done                            |
-| 4. Home screen with categories and progress stars                      | Done                            |
+| 4. Home screen with categories, thumbnails and progress stars          | Done                            |
 | 5. Remaining lessons (57 total)                                        | Done                            |
 | 6. iPhone polish, optional draw-along canvas                           | Done (tested on iPhone, Kindle) |
 | 7. Deploy to a static HTTPS host                                       | Done                            |
@@ -97,7 +98,7 @@ Vitest tests live next to the code (`*.test.ts`) and cover:
 
 - `timedPaths` (the pure time-to-drawing function): path ordering, equal slices, step boundaries, seeking backwards.
 - `progress.ts`: duplicates, corrupt or wrong-shaped stored data, and blocked storage.
-- **The shipped lesson content:** all 50 lesson files are validated against the index, for contiguous step times, non-empty paths and narration, a valid `viewBox`, and an audio file that exists. This catches a bad lesson edit before a child opens it.
+- **The shipped lesson content:** all 57 lesson files are validated against the index, for contiguous step times, non-empty paths and narration, a valid `viewBox`, and an audio file that exists. This catches a bad lesson edit before a child opens it.
 
 ### Linting and TypeScript versions
 
@@ -123,6 +124,14 @@ node tools/make-voice.mjs 01 [--piper-env DIR] [--voices DIR] [--voice NAME]
 ```
 
 Defaults: `~/piper-env`, `~/piper-voices`, `en_GB-alba-medium`. Set `FFMPEG` to the ffmpeg binary if it is not on PATH; without ffmpeg a .wav is written instead. The script renders each step's narration, places it at the step start, lengthens any step shorter than its narration (plus 0.7 s), rewrites the lesson's `start`/`end` times and sets `audio`. Re-run it after editing narration.
+
+### Regenerating thumbnails
+
+```bash
+node tools/make-thumbs.mjs
+```
+
+Renders the finished drawing of every lesson to `public/lessons/thumbs/<id>.svg` for the home screen cards, using the same layering as `LessonCanvas`. Re-run it after adding or editing a lesson.
 
 ### Regenerating icons
 
@@ -166,28 +175,32 @@ A lesson is a JSON file in `public/lessons/` (for example `01.json`), listed in 
 
 The home screen groups lessons by `category` (in order of first appearance in `index.json`). A lesson earns a star when it is played to the end; stars are kept in `localStorage` on the device.
 
-To add a lesson, create `public/lessons/NN.json` and add an entry to `index.json`. No code changes are needed.
+The library has 57 lessons in six categories: Things (21), Animals (11), Vehicles (10), Nature (7), Food (6) and Characters (2).
+
+To add a lesson, create `public/lessons/NN.json` and add an entry to `index.json`, then run `node tools/make-voice.mjs NN` for the voice-over and `node tools/make-thumbs.mjs` for the home-screen thumbnail. The unit tests check the index and lesson files agree. The test that pins the lesson count (`lessons.data.test.ts`) needs its number updated.
 
 ## Project layout
 
 ```
 public/
-  lessons/            lesson JSON, m4a audio, index.json
+  lessons/            lesson JSON, m4a audio, index.json, thumbs/ (SVG previews)
   icon.svg, icon-*.png, apple-touch-icon.png
 src/
   main.tsx            entry, HashRouter, service worker registration
   App.tsx             routes
   pages/              Home, LessonPage
-  components/         LessonCanvas (SVG animator), Controls
+  components/         LessonCanvas (SVG animator), Controls, DrawPad, FullscreenButton
   hooks/              useLessonPlayer (timeline, audio/timer clock, step mode)
-  lib/                types.ts, lessons.ts (loading)
+  lib/                types.ts, lessons.ts (loading), progress.ts (completed lessons)
 tools/
   make-icons.mjs      icon generation
   make-voice.mjs      Piper voice-over + step timings for a lesson
+  make-thumbs.mjs     home-screen thumbnails for every lesson
   check-player.mjs    Playwright smoke test
 vite.config.ts        PWA manifest and Workbox config
+vitest.config.ts      unit test config (tests sit next to the code as *.test.ts)
 eslint.config.js      ESLint rules
-.github/workflows/    CI (lint, format check, build, smoke test)
+.github/workflows/    CI (lint, format check, tests, build, smoke test)
 docs/                 README screenshots
 ```
 
